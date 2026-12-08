@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Fuel Route API</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600;700&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg0: #0f1c18;
+      --bg1: #1a3229;
+      --ink: #e7f2ec;
+      --muted: #9bb5a8;
+      --accent: #3dd68c;
+      --warn: #f0b429;
+      --card: rgba(255,255,255,0.04);
+      --line: rgba(255,255,255,0.1);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "DM Sans", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(1200px 600px at 10% -10%, #245c45 0%, transparent 55%),
+        radial-gradient(900px 500px at 100% 0%, #1d3d55 0%, transparent 50%),
+        linear-gradient(160deg, var(--bg0), var(--bg1));
+    }
+    main {
+      width: min(920px, calc(100% - 2rem));
+      margin: 0 auto;
+      padding: 3rem 0 4rem;
+    }
+    h1 {
+      font-size: clamp(2rem, 5vw, 3rem);
+      letter-spacing: -0.03em;
+      margin: 0 0 0.4rem;
+    }
+    .lede { color: var(--muted); max-width: 40rem; line-height: 1.5; }
+    form {
+      margin-top: 2rem;
+      display: grid;
+      gap: 0.85rem;
+      grid-template-columns: 1fr 1fr auto;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 1rem;
+    }
+    @media (max-width: 720px) {
+      form { grid-template-columns: 1fr; }
+    }
+    label { display: grid; gap: 0.35rem; font-size: 0.85rem; color: var(--muted); }
+    input {
+      font: inherit;
+      padding: 0.75rem 0.85rem;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: rgba(0,0,0,0.25);
+      color: var(--ink);
+    }
+    button {
+      align-self: end;
+      font: inherit;
+      font-weight: 700;
+      border: 0;
+      border-radius: 10px;
+      padding: 0.85rem 1.1rem;
+      background: var(--accent);
+      color: #062416;
+      cursor: pointer;
+    }
+    button:disabled { opacity: 0.6; cursor: wait; }
+    .meta {
+      margin-top: 1.25rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+    }
+    .chip {
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 0.78rem;
+      padding: 0.35rem 0.6rem;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      color: var(--muted);
+    }
+    .chip strong { color: var(--accent); font-weight: 600; }
+    pre {
+      margin-top: 1.25rem;
+      padding: 1rem;
+      overflow: auto;
+      max-height: 55vh;
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      background: rgba(0,0,0,0.35);
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 0.78rem;
+      line-height: 1.45;
+      white-space: pre-wrap;
+    }
+    .err { color: #ff8f8f; }
+    code { font-family: "IBM Plex Mono", monospace; color: var(--warn); }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Fuel Route API</h1>
+    <p class="lede">
+      Spotter API: plan a US drive, pick cost-effective fuel stops
+      within a 500-mile tank range at 10 MPG, and return the route plus total spend.
+      Try it here or call <code>GET /api/route/</code> from Postman.
+    </p>
+
+    <form id="route-form">
+      <label>Start
+        <input name="start" value="Chicago, IL" required />
+      </label>
+      <label>Finish
+        <input name="finish" value="Dallas, TX" required />
+      </label>
+      <button type="submit" id="go">Plan route</button>
+    </form>
+
+    <div class="meta" id="meta" hidden></div>
+    <pre id="out">Submit a route to see JSON…</pre>
+  </main>
+  <script>
+    const form = document.getElementById("route-form");
+    const out = document.getElementById("out");
+    const meta = document.getElementById("meta");
+    const go = document.getElementById("go");
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const start = form.start.value.trim();
+      const finish = form.finish.value.trim();
+      go.disabled = true;
+      out.textContent = "Planning… (one OSRM call + in-memory fuel optimization)";
+      out.classList.remove("err");
+      meta.hidden = true;
+      try {
+        const url = `/api/route/?start=${encodeURIComponent(start)}&finish=${encodeURIComponent(finish)}`;
+        const res = await fetch(url);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || res.statusText);
+        out.textContent = JSON.stringify(data, null, 2);
+        meta.hidden = false;
+        meta.innerHTML = `
+          <span class="chip">distance <strong>${data.distance_miles} mi</strong></span>
+          <span class="chip">stops <strong>${data.fuel_stops.length}</strong></span>
+          <span class="chip">fuel cost <strong>$${data.total_fuel_cost_usd}</strong></span>
+          <span class="chip">gallons bought <strong>${data.total_gallons_purchased}</strong></span>
+        `;
+      } catch (err) {
+        out.classList.add("err");
+        out.textContent = String(err.message || err);
+      } finally {
+        go.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
