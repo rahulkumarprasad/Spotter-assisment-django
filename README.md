@@ -29,10 +29,12 @@ Fuel prices come only from `data/fuel-prices-for-be-assessment.csv` (no live gas
 
 ## Setup
 
+Requires [uv](https://docs.astral.sh/uv/) and Python 3.12+.
+
 ```bash
-python3 -m venv .venv
+uv venv
 source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
+uv sync
 
 python manage.py migrate
 python manage.py import_fuel_prices --replace
